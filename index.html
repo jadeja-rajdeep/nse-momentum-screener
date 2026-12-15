@@ -936,6 +936,131 @@
                 opacity: 0.5;
                 cursor: default;
             }
+            /* ---- SEARCHABLE SINGLE-SELECT DROPDOWN (wraps a native <select>) ----
+               Same look as .msel, but one value, no checkbox/radio. The native
+               <select> stays in the DOM (hidden) as the source of truth. */
+            .ssel {
+                position: relative;
+                min-width: 160px;
+            }
+            .ssel-native {
+                display: none !important;
+            }
+            .ssel-trigger {
+                background: var(--surface2);
+                border: 1px solid var(--border);
+                color: var(--text);
+                font-family: var(--sans);
+                font-size: 12px;
+                padding: 5px 10px;
+                height: 32px;
+                border-radius: 6px;
+                width: 100%;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 6px;
+                cursor: pointer;
+                transition: border-color 0.2s;
+                user-select: none;
+            }
+            .ssel-trigger:hover {
+                border-color: var(--muted);
+            }
+            .ssel.open .ssel-trigger {
+                border-color: var(--accent);
+                box-shadow: 0 0 0 2px rgba(0, 212, 170, 0.15);
+            }
+            .ssel-trigger-label {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                flex: 1;
+                min-width: 0;
+            }
+            .ssel-trigger-label.is-placeholder {
+                color: var(--muted);
+            }
+            .ssel-trigger-label.has-value {
+                color: var(--accent);
+                font-weight: 600;
+            }
+            .ssel-caret {
+                font-size: 9px;
+                color: var(--muted);
+                flex-shrink: 0;
+                transition: transform 0.15s;
+            }
+            .ssel.open .ssel-caret {
+                transform: rotate(180deg);
+            }
+            .ssel-panel {
+                display: none;
+                position: absolute;
+                top: calc(100% + 4px);
+                left: 0;
+                min-width: 100%;
+                width: max-content;
+                max-width: 320px;
+                background: var(--surface2);
+                border: 1px solid var(--accent);
+                border-radius: 8px;
+                box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+                z-index: 200;
+                overflow: hidden;
+            }
+            .ssel.open .ssel-panel {
+                display: flex;
+                flex-direction: column;
+            }
+            .ssel-search {
+                background: var(--surface);
+                border: none;
+                border-bottom: 1px solid var(--border);
+                color: var(--text);
+                font-family: var(--sans);
+                font-size: 12px;
+                padding: 7px 10px;
+                outline: none;
+                width: 100%;
+            }
+            .ssel-search::placeholder {
+                color: var(--muted);
+            }
+            .ssel-options {
+                max-height: 230px;
+                overflow-y: auto;
+                padding: 4px 0;
+            }
+            .ssel-opt {
+                padding: 6px 10px;
+                font-size: 12px;
+                color: var(--text);
+                cursor: pointer;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                transition: background 0.1s;
+            }
+            .ssel-opt:hover,
+            .ssel-opt.active {
+                background: rgba(0, 212, 170, 0.08);
+            }
+            .ssel-opt.selected {
+                color: var(--accent);
+                font-weight: 600;
+            }
+            .ssel-opt.is-empty {
+                color: var(--muted);
+                font-style: italic;
+            }
+            .ssel-empty {
+                padding: 12px;
+                font-size: 11px;
+                color: var(--muted);
+                text-align: center;
+                font-style: italic;
+            }
             .range-group {
                 display: flex;
                 gap: 5px;
@@ -13366,6 +13491,178 @@
                 autoExpandFilterGroupsWithValues();
             }
 
+            // ============ SEARCHABLE SINGLE-SELECT (wraps a native <select>) ============
+            // sselEnhance("someSelectId") hides the native <select> (it stays in the DOM and
+            // remains the source of truth: .value, .options, onchange all keep working) and
+            // puts a searchable dropdown in front of it, styled like the multi-select.
+            // Programmatic `select.value = x` is picked up too (the label refreshes itself).
+            // Options are read from the <select> every time the panel opens, so options that
+            // are added later still show up.
+            const sselCloseAll = (except) => {
+                document.querySelectorAll(".ssel.open").forEach((w) => {
+                    if (w !== except) {
+                        w.classList.remove("open");
+                        const s = w.querySelector(".ssel-search");
+                        if (s) s.value = "";
+                    }
+                });
+            };
+
+            function sselSetVisible(selectId, on) {
+                const w = document.getElementById("ssel_" + selectId);
+                if (w) w.style.display = on ? "" : "none";
+                else {
+                    const s = document.getElementById(selectId);
+                    if (s) s.style.display = on ? "" : "none";
+                }
+            }
+
+            function sselEnhance(selectId) {
+                const sel = document.getElementById(selectId);
+                if (!sel || sel.dataset.sselReady) return;
+                sel.dataset.sselReady = "1";
+
+                const wrap = document.createElement("div");
+                wrap.className = "ssel";
+                wrap.id = "ssel_" + selectId;
+                wrap.style.display = sel.style.display; // keep the initial hidden/visible state
+                wrap.innerHTML =
+                    '<div class="ssel-trigger" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false">' +
+                    '<span class="ssel-trigger-label is-placeholder"></span><span class="ssel-caret">▼</span></div>' +
+                    '<div class="ssel-panel">' +
+                    '<input class="ssel-search" placeholder="Search…" type="text" autocomplete="off" spellcheck="false" />' +
+                    '<div class="ssel-options" role="listbox"></div></div>';
+                sel.parentNode.insertBefore(wrap, sel);
+                sel.style.display = "";
+                sel.classList.add("ssel-native");
+
+                const trigger = wrap.querySelector(".ssel-trigger");
+                const labelEl = wrap.querySelector(".ssel-trigger-label");
+                const search = wrap.querySelector(".ssel-search");
+                const list = wrap.querySelector(".ssel-options");
+                let visible = []; // [{value, text}] currently rendered
+                let activeIdx = -1;
+
+                const norm = (s) => String(s).toLowerCase().replace(/_/g, " ");
+                const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+                function refreshLabel() {
+                    const opt = sel.options[sel.selectedIndex];
+                    const has = !!(opt && opt.value !== "");
+                    labelEl.textContent = opt ? opt.textContent : "";
+                    labelEl.classList.toggle("is-placeholder", !has);
+                    labelEl.classList.toggle("has-value", has);
+                }
+
+                // select.value = "X" (done by other code) must refresh our label too
+                const nativeValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+                Object.defineProperty(sel, "value", {
+                    configurable: true,
+                    get() {
+                        return nativeValue.get.call(this);
+                    },
+                    set(v) {
+                        nativeValue.set.call(this, v);
+                        refreshLabel();
+                    },
+                });
+
+                function render() {
+                    const terms = norm(search.value).split(/\s+/).filter(Boolean);
+                    const cur = sel.value;
+                    visible = [...sel.options]
+                        .filter((o) => (terms.length ? o.value !== "" && terms.every((t) => norm(o.textContent).includes(t)) : true))
+                        .map((o) => ({ value: o.value, text: o.textContent }));
+                    if (!visible.length) {
+                        list.innerHTML = '<div class="ssel-empty">No options found</div>';
+                        activeIdx = -1;
+                        return;
+                    }
+                    list.innerHTML = visible
+                        .map((o, i) => `<div class="ssel-opt${o.value === "" ? " is-empty" : ""}${o.value === cur && o.value !== "" ? " selected" : ""}" role="option" data-i="${i}" title="${esc(o.text)}">${esc(o.text)}</div>`)
+                        .join("");
+                    setActive(Math.max(0, visible.findIndex((o) => o.value === cur && cur !== "")), true);
+                }
+
+                function setActive(i, scroll) {
+                    const rows = list.querySelectorAll(".ssel-opt");
+                    if (!rows.length) return;
+                    activeIdx = Math.min(Math.max(i, 0), rows.length - 1);
+                    rows.forEach((r, k) => r.classList.toggle("active", k === activeIdx));
+                    if (scroll) rows[activeIdx].scrollIntoView({ block: "nearest" });
+                }
+
+                function open() {
+                    sselCloseAll(wrap);
+                    if (typeof mselCloseAll === "function") mselCloseAll();
+                    wrap.classList.add("open");
+                    trigger.setAttribute("aria-expanded", "true");
+                    const group = wrap.closest(".filter-group");
+                    if (group) group.classList.add("open");
+                    search.value = "";
+                    render();
+                    setTimeout(() => search.focus(), 30);
+                }
+
+                function close() {
+                    wrap.classList.remove("open");
+                    trigger.setAttribute("aria-expanded", "false");
+                    search.value = ""; // an empty box keeps filterGroupHasValue() honest
+                }
+
+                function choose(i) {
+                    const o = visible[i];
+                    if (!o) return;
+                    const changed = sel.value !== o.value;
+                    sel.value = o.value; // setter above also refreshes the label
+                    close();
+                    if (changed) sel.dispatchEvent(new Event("change", { bubbles: true })); // runs inline onchange=
+                }
+
+                trigger.addEventListener("click", () => (wrap.classList.contains("open") ? close() : open()));
+                trigger.addEventListener("keydown", (e) => {
+                    if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+                        e.preventDefault();
+                        open();
+                    }
+                });
+                list.addEventListener("click", (e) => {
+                    const row = e.target.closest(".ssel-opt");
+                    if (row) choose(+row.dataset.i);
+                });
+                list.addEventListener("mousemove", (e) => {
+                    const row = e.target.closest(".ssel-opt");
+                    if (row && +row.dataset.i !== activeIdx) setActive(+row.dataset.i, false);
+                });
+                search.addEventListener("input", render);
+                search.addEventListener("keydown", (e) => {
+                    if (e.key === "ArrowDown") {
+                        e.preventDefault();
+                        setActive(activeIdx + 1, true);
+                    } else if (e.key === "ArrowUp") {
+                        e.preventDefault();
+                        setActive(activeIdx - 1, true);
+                    } else if (e.key === "Enter") {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (activeIdx >= 0) choose(activeIdx);
+                    } else if (e.key === "Escape") {
+                        e.preventDefault();
+                        e.stopPropagation(); // don't let global Esc handlers (clear filter / close modals) fire
+                        close();
+                        trigger.focus();
+                    } else if (e.key === "Tab") {
+                        close();
+                    }
+                });
+
+                refreshLabel();
+            }
+
+            document.addEventListener("click", (e) => {
+                if (!e.target.closest(".ssel")) sselCloseAll();
+            });
+
             function advPopulateFieldSelect() {
                 const sel = document.getElementById("advFieldSelect");
                 const sel2 = document.getElementById("advValueFieldSelect");
@@ -13383,7 +13680,7 @@
             function advToggleCompareMode() {
                 const on = document.getElementById("advCompareFieldToggle").checked;
                 document.getElementById("advValueInput").style.display = on ? "none" : "";
-                document.getElementById("advValueFieldSelect").style.display = on ? "" : "none";
+                sselSetVisible("advValueFieldSelect", on);
             }
 
             function advOnFieldChange() {
@@ -17829,6 +18126,8 @@
             mselUpdateTrigger("f_priceband"); // sync trigger label for the static HTML checkboxes
             refreshWatchlistUI(); // populate watchlist filter options + panel from localStorage on load
             advPopulateFieldSelect(); // populate the Advanced Query field dropdown
+            sselEnhance("advFieldSelect"); // searchable single-select in front of the field dropdown
+            sselEnhance("advValueFieldSelect"); // ...and the "vs field" dropdown
             renderSetupPresetPills(); // populate the Setup Preset pill list
         </script>
         <!-- Price alert engine: reads/writes localStorage alerts, manages the

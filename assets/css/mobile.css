@@ -191,6 +191,7 @@
     .filter-panel .form-control,
     .filter-panel .form-select,
     .filter-panel .msel-search,
+    .filter-panel .ssel-search,
     .filter-panel .adv-value-input,
     .filter-panel .adv-select,
     .modal-input-touch {
@@ -199,6 +200,7 @@
     .filter-panel .form-control,
     .filter-panel .form-select,
     .filter-panel .msel-trigger,
+    .filter-panel .ssel-trigger,
     .filter-panel .adv-select,
     .filter-panel .adv-value-input,
     .filter-panel .range-group input {
@@ -206,7 +208,8 @@
         height: 44px;
         border-radius: 10px;
     }
-    .filter-panel .msel-trigger { font-size: 14px; padding: 0 12px; }
+    .filter-panel .msel-trigger,
+    .filter-panel .ssel-trigger { font-size: 14px; padding: 0 12px; }
     .filter-panel .range-group { gap: 8px; }
     .filter-panel .adv-query-textarea { min-height: 96px; }
     .filter-panel input[type="checkbox"],
@@ -230,6 +233,9 @@
     .msel-opt { min-height: 44px; padding: 0 12px; }
     .msel-action-btn { min-height: 36px; }
     .msel-options { max-height: 46dvh; overflow-y: auto; }
+    /* searchable single-select (.ssel): same touch sizing as the multiselect */
+    .ssel-opt { min-height: 44px; line-height: 44px; padding: 0 12px; }
+    .ssel-options { max-height: 46dvh; overflow-y: auto; }
 
     /* two fields per row inside a sheet (ranges keep the full width) */
     .filter-group-body .row > .col-sm-6 {
@@ -240,7 +246,8 @@
     .filter-group-body .row > .col-sm-6:has(.adv-query-box) { width: 100%; }
 
     /* dropdown lists become their own sheet, so they are never clipped */
-    .msel.open .msel-panel {
+    .msel.open .msel-panel,
+    .ssel.open .ssel-panel {
         position: fixed;
         left: 8px;
         right: 8px;
@@ -628,6 +635,7 @@
     button,
     .btn-page,
     .msel-trigger,
+    .ssel-trigger,
     .code-cell,
     .name-cell,
     .wl-star,
@@ -660,7 +668,7 @@
     /* hide scrollbars on the known scroll containers (was `*`, which made
        every element in a large table carry the rule) */
     :where(html, body, .pa-list, .toolbar-scroll, .stats-bar, .pag-bar, .table-wrapper,
-           .filter-panel, .saved-panel, .msel-options, .wl-popover-list, .ss-preview,
+           .filter-panel, .saved-panel, .msel-options, .ssel-options, .wl-popover-list, .ss-preview,
            .ind-table-wrap, .peer-table-wrap, .all-index-wrap, .chart-ma-table,
            .compare-removed-list, .help-tabs, .help-content, .detail-grid,
            .chart-financial-data, .chart-watchlist-drawer-list,
@@ -673,7 +681,7 @@
         scrollbar-width: none;
     }
     :where(html, body, .pa-list, .toolbar-scroll, .stats-bar, .pag-bar, .table-wrapper,
-           .filter-panel, .saved-panel, .msel-options, .wl-popover-list, .ss-preview,
+           .filter-panel, .saved-panel, .msel-options, .ssel-options, .wl-popover-list, .ss-preview,
            .ind-table-wrap, .peer-table-wrap, .all-index-wrap, .chart-ma-table,
            .compare-removed-list, .help-tabs, .help-content, .detail-grid,
            .chart-financial-data, .chart-watchlist-drawer-list,
